@@ -439,11 +439,6 @@ function middleDialogueRange(c){
 }
 function officialMiddleClip(w,c){
  const pbs=c.provider==='pbs-native', ted=c.provider==='ted-official';
- const expression=c.expression??c.songTitle;
- const expressionLabel='영상 속 표현';
- const learningText='<div class="clip-lines" aria-label="'+expressionLabel+'"><p class="line-label">'+expressionLabel+'</p>'
-  +'<p lang="en">'+emphasis(expression?.en??['',c.term,''])+'</p><p lang="ko">'+emphasis(expression?.ko??['',c.meaning,''])+'</p>'
-  +(c.context?'<p class="clip-tip clip-box-note"><strong>어떤 상황?</strong> '+esc(c.context)+'</p>':'')+'</div>';
  const scriptPair=(en,ko)=>'<div class="ted-transcript-pair"><p lang="en">'+en+'</p><p lang="ko">'+ko+'</p></div>';
  const scriptRows=rows=>(Array.isArray(rows)?rows:[]).filter(x=>x?.en&&x?.ko);
  const hasScript=Array.isArray(c.line)&&c.line.length===3&&Array.isArray(c.koLine)&&c.koLine.length===3;
@@ -463,14 +458,13 @@ function officialMiddleClip(w,c){
   return out+esc(text.slice(last));
  };
  const plainPairs=rows=>rows.map(x=>scriptPair(timed(x.en),esc(x.ko))).join('');
- const fullScript=hasScript?'<div class="clip-lines ted-transcript-pairs" data-middle-script'+(times?' data-word-sync':'')+' aria-label="영어 대사와 한글 직독직해"><p class="line-label">영어 대사 · 한글 직독직해</p>'
-  +plainPairs(beforeRows)+scriptPair(timed(c.line.join(''),c.line[0].length,c.line[0].length+c.line[1].length),emphasis(c.koLine))+plainPairs(afterRows)+'</div>':'';
+ const fullScript=hasScript?'<div class="clip-lines ted-transcript-pairs" data-middle-script'+(times?' data-word-sync':'')+' aria-label="영어 대사와 한글 직독직해"><p class="line-label">영어 대사 · 한글 직독직해'+(c.wordTimingStatus==='estimated'?' · 하이라이트 타이밍은 근사치':'')+'</p>'
+  +plainPairs(beforeRows)+scriptPair(timed(c.line.join(''),c.line[0].length,c.line[0].length+c.line[1].length)+(c.lineGloss?' <span class="video-lyric-gloss" lang="ko">('+esc(c.lineGloss)+')</span>':''),emphasis(c.koLine))+plainPairs(afterRows)+'</div>':'';
  const original=(pbs||ted)?c.officialUrl:sourceLink({...c,start:c.scriptCue??c.start});
- const help=hasScript?'유튜브 CC를 켜면 영상 위에서도 영어 자막을 볼 수 있어요. 자막이 제공되는 영상에서만 표시됩니다.':pbs?'전체 대사는 PBS 공식 플레이어의 영어 CC에서 확인하세요.':ted?'전체 대사는 TED 공식 플레이어의 영어 CC에서 확인하세요.':'전체 대사는 유튜브 CC에서 확인하세요. 자막이 제공되는 영상에서만 표시됩니다.';
  return '<section class="word-video-card word-video-card--day1" aria-label="이 단어의 공식 영상">'+wordTitle(w)
   +'<div class="clip-meta"><span>'+esc(c.source)+'</span><span>'+clipTime(c.start)+'~'+clipTime(c.end)+'</span></div>'
-  +'<div class="clip-stage"><button type="button" class="clip-play" data-official-middle>▶ 이 구간 재생</button></div>'+learningText+fullScript
-  +'<div class="clip-links">'+(c.embeddedOnly?'':'<a href="'+esc(original)+'" target="_blank" rel="noopener noreferrer">'+(pbs?'PBS에서 원본 보기':ted?'TED에서 원본 보기':'유튜브에서 원본 보기')+'</a>')+'<p class="clip-caption-help">'+help+'</p></div>'
+  +'<div class="clip-stage"><button type="button" class="clip-play" data-official-middle>▶ 이 구간 재생</button></div>'+fullScript
+  +(c.embeddedOnly?'':'<div class="clip-links">'+('<a href="'+esc(original)+'" target="_blank" rel="noopener noreferrer">'+(pbs?'PBS에서 원본 보기':ted?'TED에서 원본 보기':'유튜브에서 원본 보기')+'</a>')+'</div>')
   +'</section>';
 }
 
