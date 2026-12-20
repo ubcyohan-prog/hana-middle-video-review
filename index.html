@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하나 워드랩 · 중등 실력 영상 검수</title><link rel="stylesheet" href="./style.css">
+<script defer src="./clips.js"></script><script defer src="./app.js"></script></head>
+<body><header><span>HANA WORD LAB</span><div>중등 실력 · 검수용</div></header>
+<main><h1>중등 실력 영상 검수</h1><p class="muted">기존 서비스는 수정하지 않았습니다. 이곳은 새 영상 후보의 재생과 자막 싱크를 확인하는 페이지입니다.</p>
+<label for="clip">단어 선택</label><select id="clip"></select>
+<article id="card"><h2 id="term"></h2><p id="meaning"></p><p id="source" class="muted"></p>
+<div class="stage" id="stage"><button id="play">▶ 이 구간 재생</button></div>
+<div class="controls"><button id="repeat" type="button" disabled>이 구간 다시 듣기</button><a id="original" target="_blank" rel="noopener noreferrer">원본 영상 열기</a></div>
+<p id="status" role="status" class="muted"></p><h3>영어 대사 · 한글 직독직해</h3><div id="captions"></div>
+</article></main></body></html>
