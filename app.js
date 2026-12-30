@@ -16,28 +16,49 @@ function layoutMiddlePhraseNotes(){
  }
 }
 window.addEventListener('resize',layoutMiddlePhraseNotes);
-// PBS portal player exposes play/pause/end, not currentTime. Follow those events
-// and estimate short uninterrupted clips from their official VTT cue times.
+// PBS #43: prefer actual position replies from the PBS Partner message protocol.
+// Some portal-player versions do not reply; keep the previous event-clock estimate as a fallback.
 function bindPbsMiddleWordSync(iframe,stage,box,c,onFinish=null){
  const words=[...box.querySelectorAll('[data-word-sync] [data-sync-t]')].map(el=>[Number(el.dataset.syncT),el]);
  if(!words.length)return;
  const origin='https://player.pbs.org';
  const clockStart=c.start-(Number(c.pbsClockDelay)||0);
  let base=clockStart,playingAt=null,ended=false,ad=false,hasPlayed=false;
+ let actual=null,lastPoll=-Infinity,playStartedAt=null;
  const clear=()=>words.forEach(([,el])=>el.classList.remove('is-speaking','is-spoken'));
- const position=()=>Math.min(c.end,base+(playingAt===null?0:Math.max(0,(performance.now()-playingAt)/1000)));
+ const estimate=()=>Math.min(c.end,base+(playingAt===null?0:Math.max(0,(performance.now()-playingAt)/1000)));
+ // Hold the latest reported position instead of inventing progress during buffering.
+ const position=()=>actual===null?estimate():Math.min(c.end,actual);
  const drawAt=at=>{
   if(ad||!Number.isFinite(at)){clear();return;}
   let i=-1;for(let n=0;n<words.length;n++)if(words[n][0]<=at+.05)i=n;
   const finished=at>=(c.wordTailEnd??c.end),gap=Array.isArray(c.wordPause)&&at>=c.wordPause[0]&&at<c.wordPause[1];
   words.forEach(([,el],n)=>{el.classList.toggle('is-speaking',n===i&&!finished&&!gap);el.classList.toggle('is-spoken',n<i||(n===i&&finished));});
  };
- const pause=()=>{base=position();playingAt=null;drawAt(base);};
- const play=()=>{if(ended||base>=c.end){base=clockStart;ended=false;clear();}hasPlayed=true;if(playingAt===null)playingAt=performance.now();stage.dataset.pbsSync='play-clock';};
- const finish=()=>{if(ended||!hasPlayed||!iframe.isConnected)return;playingAt=null;base=c.end;ended=true;drawAt(c.end);if(onFinish)onFinish();};
+ const pause=()=>{base=position();playingAt=null;playStartedAt=null;drawAt(base);};
+ const play=()=>{
+  if(ended||base>=c.end){base=clockStart;actual=null;ended=false;clear();}
+  hasPlayed=true;
+  if(playingAt===null){playingAt=performance.now();playStartedAt=playingAt;lastPoll=-Infinity;}
+  stage.dataset.pbsSync=actual===null?'play-clock':'media-clock';
+ };
+ const finish=()=>{if(ended||!hasPlayed||!iframe.isConnected)return;playingAt=null;playStartedAt=null;base=c.end;actual=c.end;ended=true;drawAt(c.end);if(onFinish)onFinish();};
+ const readPosition=raw=>{
+  // PBS legacy partner protocol replies as currentTime::seconds.
+  if(typeof raw!=='string'||!raw.startsWith('currentTime::'))return false;
+  const value=raw.slice('currentTime::'.length).trim();
+  if(!value)return true;
+  const sec=Number(value);
+  if(!ad&&!ended&&hasPlayed&&Number.isFinite(sec)&&sec>=c.start-.25&&sec<=c.end+1){
+   actual=sec;stage.dataset.pbsSync='media-clock';drawAt(position());
+   if(sec>=c.end)finish();
+  }
+  return true;
+ };
  const receive=e=>{
   if(!iframe.isConnected||e.origin!==origin||e.source!==iframe.contentWindow)return;
   let event=e.data;
+  if(readPosition(event))return;
   if(typeof event==='string'&&event.startsWith('{')){try{event=JSON.parse(event)}catch{return;}}
   if(event&&typeof event==='object'){
    if(event.event==='videojs:play')play();
@@ -54,7 +75,17 @@ function bindPbsMiddleWordSync(iframe,stage,box,c,onFinish=null){
  window.addEventListener('message',receive);
  const tick=()=>{
   if(!iframe.isConnected||!stage.isConnected){window.removeEventListener('message',receive);return;}
-  if(playingAt!==null){const at=position();drawAt(at);if(at>=c.end)finish();}
+  if(playingAt!==null&&!ad){
+   const now=performance.now();
+   // Short-interval polling for a responsive highlight; throttle an unsupported player.
+   const interval=actual!==null||now-playStartedAt<1500?100:750;
+   if(now-lastPoll>=interval){
+    lastPoll=now;
+    try{iframe.contentWindow.postMessage('currentTime',origin);}catch{}
+   }
+   const at=position();drawAt(at);
+   if(at>=c.end)finish();
+  }
   requestAnimationFrame(tick);
  };
  requestAnimationFrame(tick);
